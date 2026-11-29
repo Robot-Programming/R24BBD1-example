@@ -1,0 +1,5 @@
+{
+    "idf.currentSetup": "/Users/piebat/.espressif/v6.1.1/esp-idf",
+    "idf.flashType": "UART",
+    "idf.port": "/dev/tty.usbmodem2101"
+}
