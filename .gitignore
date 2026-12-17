@@ -53,3 +53,8 @@ dkms.conf
 
 # debug information files
 *.dwo
+
+# ESP-IDF build output and fetched component manager dependencies
+build/
+managed_components/
+sdkconfig.old

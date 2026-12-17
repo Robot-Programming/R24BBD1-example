@@ -1,0 +1,18 @@
+dependencies:
+  idf:
+    source:
+      type: idf
+    version: 6.1.1
+  wifi_provisioning:
+    component_hash: a63b458bacd691fd89d0fc9f3fa1bb5391b370542d9f5a687102a003455b6a57
+    dependencies: []
+    source:
+      git: https://github.com/Robot-Programming/esp32-provisioning.git
+      path: components/wifi_provisioning
+      type: git
+    version: 73758d646be3c4748fa819861037ade395850cb1
+direct_dependencies:
+- wifi_provisioning
+manifest_hash: ff481341bf6df8bc5cde2a73c0d37e5a9de1958db528e3072a6239d83aff285f
+target: esp32c3
+version: 3.0.0
