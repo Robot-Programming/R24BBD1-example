@@ -232,14 +232,14 @@ static void s1_s2_log_task(void *arg)
     gpio_isr_handler_add(SENSOR_S1_PIN, s1_s2_isr_handler, (void *)(uintptr_t)SENSOR_S1_PIN);
     gpio_isr_handler_add(SENSOR_S2_PIN, s1_s2_isr_handler, (void *)(uintptr_t)SENSOR_S2_PIN);
 
-    printf("[S1/S2] initial S1=%d S2=%d\n", gpio_get_level(SENSOR_S1_PIN), gpio_get_level(SENSOR_S2_PIN));
+    // printf("[S1/S2] initial S1=%d S2=%d\n", gpio_get_level(SENSOR_S1_PIN), gpio_get_level(SENSOR_S2_PIN));
 
     uint32_t gpio_num;
     while (1) {
         if (xQueueReceive(s1_s2_evt_queue, &gpio_num, portMAX_DELAY)) {
             int s1 = gpio_get_level(SENSOR_S1_PIN);
             int s2 = gpio_get_level(SENSOR_S2_PIN);
-            printf("[S1/S2] changed pin=%u -> S1=%d S2=%d\n", (unsigned)gpio_num, s1, s2);
+            // printf("[S1/S2] changed pin=%u -> S1=%d S2=%d\n", (unsigned)gpio_num, s1, s2);
         }
     }
 }
@@ -258,6 +258,14 @@ void app_main(void)
     uart_driver_install(SENSOR_UART_PORT, UART_BUF_SIZE * 2, 0, 0, NULL, 0);
     uart_param_config(SENSOR_UART_PORT, &uart_config);
     uart_set_pin(SENSOR_UART_PORT, SENSOR_TX_PIN, SENSOR_RX_PIN, UART_PIN_NO_CHANGE, UART_PIN_NO_CHANGE);
+
+    // uart_set_pin() does not touch the pin's pull resistors. A UART idles
+    // HIGH, so if RX is actually floating (nothing driving it: sensor not
+    // transmitting, or not really wired), noise can trip the start-bit
+    // detector and produce a steady stream of garbage bytes that looks like
+    // real traffic. Pulling RX up removes that false signal: if the bytes
+    // stop (or become rare) after this, they were noise, not the sensor.
+    gpio_set_pull_mode(SENSOR_RX_PIN, GPIO_PULLUP_ONLY);
 
     scan_baud_rates();
 
