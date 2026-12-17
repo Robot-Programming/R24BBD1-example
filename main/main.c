@@ -117,12 +117,17 @@ static void uart_read_task(void *arg)
     uint8_t frame[FRAME_MAX_LEN];
     int frame_idx = 0;
     int frame_expected_len = 0;
+    int idle_count = 0;
 
     while (1) {
         int len = uart_read_bytes(SENSOR_UART_PORT, &rx_byte, 1, pdMS_TO_TICKS(100));
         if (len <= 0) {
+            if (++idle_count % 50 == 0) { // ~every 5s of silence
+                printf("uart_read_task alive, no RX for %d ms\n", idle_count * 100);
+            }
             continue;
         }
+        idle_count = 0;
 
         printf("RX byte: %02X\n", rx_byte);
 
