@@ -124,7 +124,7 @@ static void uart_read_task(void *arg)
             continue;
         }
 
-        // printf("RX byte: %02X\n", rx_byte);
+        printf("RX byte: %02X\n", rx_byte);
 
         if (frame_idx == 0) {
             if (rx_byte == FRAME_START) {
