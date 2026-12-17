@@ -206,18 +206,6 @@ static void s1_s2_log_task(void *arg)
 
 void app_main(void)
 {
-    esp_err_t nvs_ret = nvs_flash_init();
-    if (nvs_ret == ESP_ERR_NVS_NO_FREE_PAGES || nvs_ret == ESP_ERR_NVS_NEW_VERSION_FOUND) {
-        ESP_ERROR_CHECK(nvs_flash_erase());
-        nvs_ret = nvs_flash_init();
-    }
-    ESP_ERROR_CHECK(nvs_ret);
-
-    wifi_provisioning_config_t wifi_cfg = {
-        .ap_ssid = WIFI_PROVISIONING_AP_SSID,
-    };
-    wifi_provisioning_connect(&wifi_cfg);
-
     uart_config_t uart_config = {
         .baud_rate = SENSOR_BAUD_RATE,
         .data_bits = UART_DATA_8_BITS,
@@ -231,6 +219,22 @@ void app_main(void)
     uart_param_config(SENSOR_UART_PORT, &uart_config);
     uart_set_pin(SENSOR_UART_PORT, SENSOR_TX_PIN, SENSOR_RX_PIN, UART_PIN_NO_CHANGE, UART_PIN_NO_CHANGE);
 
+    // Start reading the sensor immediately: this must not wait on Wi-Fi
+    // provisioning, which can block for a long time (or indefinitely, until
+    // someone completes the captive portal) on first boot or when no AP is
+    // in range.
     xTaskCreate(uart_read_task, "uart_read_task", 4096, NULL, 10, NULL);
     xTaskCreate(s1_s2_log_task, "s1_s2_log_task", 2048, NULL, 5, NULL);
+
+    esp_err_t nvs_ret = nvs_flash_init();
+    if (nvs_ret == ESP_ERR_NVS_NO_FREE_PAGES || nvs_ret == ESP_ERR_NVS_NEW_VERSION_FOUND) {
+        ESP_ERROR_CHECK(nvs_flash_erase());
+        nvs_ret = nvs_flash_init();
+    }
+    ESP_ERROR_CHECK(nvs_ret);
+
+    wifi_provisioning_config_t wifi_cfg = {
+        .ap_ssid = WIFI_PROVISIONING_AP_SSID,
+    };
+    wifi_provisioning_connect(&wifi_cfg);
 }
