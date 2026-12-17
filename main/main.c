@@ -5,6 +5,7 @@
 #include "freertos/queue.h"
 #include "driver/uart.h"
 #include "driver/gpio.h"
+#include "esp_timer.h"
 #include "nvs_flash.h"
 #include "wifi_provisioning.h"
 
@@ -109,6 +110,40 @@ static void decode_frame(const uint8_t *f, int len)
         for (int i = 0; i < data_len; i++) printf("%02X ", data[i]);
         printf("\n");
     }
+}
+
+// One-shot diagnostic: samples raw bytes at a handful of candidate baud
+// rates and counts how many look like plausible frame data (0x55 start
+// bytes, or bytes that are plain ASCII/printable) vs. noise, to help spot
+// a baud-rate mismatch. Leaves the UART configured at SENSOR_BAUD_RATE
+// when done, regardless of what it found.
+static void scan_baud_rates(void)
+{
+    static const int candidates[] = { 9600, 19200, 38400, 57600, 115200, 256000 };
+    uint8_t buf[64];
+
+    printf("=== baud rate scan ===\n");
+    for (size_t i = 0; i < sizeof(candidates) / sizeof(candidates[0]); i++) {
+        uart_set_baudrate(SENSOR_UART_PORT, candidates[i]);
+        uart_flush_input(SENSOR_UART_PORT);
+
+        int total = 0, start_bytes = 0, printable = 0;
+        int64_t deadline = esp_timer_get_time() + 1500 * 1000; // 1.5s per rate
+        while (esp_timer_get_time() < deadline) {
+            int n = uart_read_bytes(SENSOR_UART_PORT, buf, sizeof(buf), pdMS_TO_TICKS(50));
+            for (int j = 0; j < n; j++) {
+                total++;
+                if (buf[j] == FRAME_START) start_bytes++;
+                if (buf[j] >= 0x20 && buf[j] <= 0x7E) printable++;
+            }
+        }
+        printf("  %7d baud: %4d bytes, %4d are 0x55, %4d printable\n",
+               candidates[i], total, start_bytes, printable);
+    }
+    printf("=== end baud rate scan ===\n");
+
+    uart_set_baudrate(SENSOR_UART_PORT, SENSOR_BAUD_RATE);
+    uart_flush_input(SENSOR_UART_PORT);
 }
 
 static void uart_read_task(void *arg)
@@ -223,6 +258,8 @@ void app_main(void)
     uart_driver_install(SENSOR_UART_PORT, UART_BUF_SIZE * 2, 0, 0, NULL, 0);
     uart_param_config(SENSOR_UART_PORT, &uart_config);
     uart_set_pin(SENSOR_UART_PORT, SENSOR_TX_PIN, SENSOR_RX_PIN, UART_PIN_NO_CHANGE, UART_PIN_NO_CHANGE);
+
+    scan_baud_rates();
 
     // Start reading the sensor immediately: this must not wait on Wi-Fi
     // provisioning, which can block for a long time (or indefinitely, until
