@@ -1,0 +1,4 @@
+dependencies:
+  wifi_provisioning:
+    git: https://github.com/Robot-Programming/esp32-provisioning.git
+    path: components/wifi_provisioning

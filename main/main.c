@@ -5,6 +5,10 @@
 #include "freertos/queue.h"
 #include "driver/uart.h"
 #include "driver/gpio.h"
+#include "nvs_flash.h"
+#include "wifi_provisioning.h"
+
+#define WIFI_PROVISIONING_AP_SSID "MR24BSD1-Setup"
 
 // XIAO ESP32C3: D6 = GPIO21 (TX), D7 = GPIO20 (RX)
 #define SENSOR_UART_PORT UART_NUM_1
@@ -23,8 +27,9 @@
 #define FRAME_START   0x55
 
 // MR24BSD1 frame: 55 LEN_L LEN_H FUNC ADDR1 ADDR2 DATA... CRC_L CRC_H
-// LEN counts every byte after the start byte, including LEN_L/LEN_H
-// themselves: total frame length = 1 (start) + LEN.
+// Per the manual: LEN = FUNC + ADDR1 + ADDR2 + DATA + CRC (2 bytes), i.e. it
+// does NOT include the start byte or the two LEN bytes themselves.
+// Total frame length = 1 (start) + 2 (LEN_L/LEN_H) + LEN.
 
 static uint16_t calc_crc16(const uint8_t *data, size_t len)
 {
@@ -133,10 +138,10 @@ static void uart_read_task(void *arg)
         }
 
         if (frame_idx == 3) {
-            // LEN counts every byte after the start byte, including the two
-            // length bytes themselves: total frame length = 1 (start) + LEN.
+            // LEN = FUNC + ADDR1 + ADDR2 + DATA + CRC: total frame length is
+            // 1 (start) + 2 (LEN_L/LEN_H) + LEN.
             uint16_t len_field = frame[1] | (frame[2] << 8);
-            frame_expected_len = 1 + len_field;
+            frame_expected_len = 1 + 2 + len_field;
             if (frame_expected_len > FRAME_MAX_LEN || frame_expected_len < 8) {
                 frame_idx = 0;
                 frame_expected_len = 0;
@@ -201,6 +206,18 @@ static void s1_s2_log_task(void *arg)
 
 void app_main(void)
 {
+    esp_err_t nvs_ret = nvs_flash_init();
+    if (nvs_ret == ESP_ERR_NVS_NO_FREE_PAGES || nvs_ret == ESP_ERR_NVS_NEW_VERSION_FOUND) {
+        ESP_ERROR_CHECK(nvs_flash_erase());
+        nvs_ret = nvs_flash_init();
+    }
+    ESP_ERROR_CHECK(nvs_ret);
+
+    wifi_provisioning_config_t wifi_cfg = {
+        .ap_ssid = WIFI_PROVISIONING_AP_SSID,
+    };
+    wifi_provisioning_connect(&wifi_cfg);
+
     uart_config_t uart_config = {
         .baud_rate = SENSOR_BAUD_RATE,
         .data_bits = UART_DATA_8_BITS,
